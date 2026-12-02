@@ -14,7 +14,7 @@
 body {
     margin: 0;
     background: #080808;
-    color: white;
+    color: #ffffff;
     font-family: system-ui, sans-serif;
 }
 
@@ -32,12 +32,12 @@ header {
 }
 
 h1 {
-    font-size: clamp(26px, 5vw, 48px);
+    font-size: clamp(24px, 5vw, 48px);
     letter-spacing: 0.13em;
 }
 
 h2 {
-    font-size: 26px;
+    font-size: 25px;
 }
 
 .muted {
@@ -65,6 +65,7 @@ button.primary {
 
 button:disabled {
     opacity: 0.35;
+    cursor: not-allowed;
 }
 
 form {
@@ -146,14 +147,14 @@ section {
 }
 
 .lane {
-    height: 46px;
+    height: 48px;
     position: relative;
     border-bottom: 1px solid #222;
 }
 
 .dot {
     position: absolute;
-    top: 18px;
+    top: 19px;
     width: 9px;
     height: 9px;
     border-radius: 50%;
@@ -163,12 +164,15 @@ section {
 
 .tag {
     position: absolute;
-    top: 7px;
+    top: 8px;
     white-space: nowrap;
     background: #171717;
     padding: 5px 8px;
     border-radius: 5px;
     font-size: 14px;
+    max-width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .auto {
@@ -215,12 +219,41 @@ section {
     margin: 25px 0;
 }
 
+.test-panel {
+    border: 1px solid #444;
+    padding: 20px;
+    border-radius: 12px;
+    margin-top: 30px;
+}
+
+.test-panel input {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.test-panel button {
+    width: 100%;
+}
+
+.test-score {
+    font-size: 40px;
+    font-weight: bold;
+    margin: 20px 0;
+}
+
+.test-detail {
+    color: #bbb;
+    line-height: 1.8;
+    white-space: pre-line;
+}
+
 footer {
     margin-top: 35px;
     border-top: 1px solid #333;
     padding-top: 15px;
     font-size: 12px;
     color: #777;
+    line-height: 1.8;
 }
 
 @media (max-width: 500px) {
@@ -259,22 +292,23 @@ footer {
     AI 모델 준비 중…
 </p>
 
-<!-- 문제 단어 선정 -->
 <section id="setup">
 
     <h2>01. 문제 단어 선정</h2>
 
-    <p>출제자만 화면을 보고 세 단어 중 하나를 선택하세요.</p>
+    <p>
+        출제자만 화면을 보고 세 단어 중 하나를 선택하세요.
+    </p>
 
     <div id="choices" class="choices"></div>
 
     <p>
         <button id="shuffle">랜덤 재추첨</button>
+        <button id="openTest">유사도 테스트</button>
     </p>
 
 </section>
 
-<!-- 문제 단어 비공개 -->
 <section id="handoff" hidden>
 
     <h2>02. 문제 단어 비공개</h2>
@@ -292,7 +326,6 @@ footer {
 
 </section>
 
-<!-- 게임 진행 -->
 <section id="game" hidden>
 
     <h2 id="phase"></h2>
@@ -316,7 +349,7 @@ footer {
             id="word"
             placeholder="힌트 단어 입력"
             autocomplete="off"
-            maxlength="30"
+            maxlength="20"
             required
         >
         <button class="primary">공개</button>
@@ -327,7 +360,7 @@ footer {
             id="answer"
             placeholder="정답 단어 입력"
             autocomplete="off"
-            maxlength="30"
+            maxlength="20"
             required
         >
         <button class="primary">정답 제출</button>
@@ -340,7 +373,6 @@ footer {
 
 </section>
 
-<!-- 라운드 종료 -->
 <section id="result" hidden>
 
     <h2>ROUND COMPLETE</h2>
@@ -357,9 +389,40 @@ footer {
 
 </section>
 
+<section id="test" hidden>
+
+    <h2>유사도 측정 테스트</h2>
+
+    <p class="muted">
+        게임을 시작하지 않고 두 단어의 유사도를 확인합니다.
+    </p>
+
+    <div class="test-panel">
+
+        <input id="testA" placeholder="기준 단어" value="예금">
+
+        <input id="testB" placeholder="비교 단어" value="은행">
+
+        <button id="runTest" class="primary">
+            유사도 측정
+        </button>
+
+        <div id="testScore" class="test-score">--%</div>
+
+        <div id="testDetail" class="test-detail"></div>
+
+    </div>
+
+    <p>
+        <button id="closeTest">게임으로 돌아가기</button>
+    </p>
+
+</section>
+
 <footer>
-    HIDDEN WORD · 무료 브라우저 AI · 로그인 없음<br>
-    단어 데이터: FrequencyWords / Open Korean Text
+    HIDDEN WORD · 절대평가 실험 버전<br>
+    무료 브라우저 AI · 로그인 없음<br>
+    상대평가 및 자모음 비교 미사용
 </footer>
 
 </main>
@@ -367,165 +430,7 @@ footer {
 <script type="module">
 
 // ========================================
-// 1. 기본 단어 데이터
-// ========================================
-
-const groups = [
-
-    '사과 배 복숭아 포도 딸기 수박 참외 바나나 오렌지 과일 과수원 주스 씨앗',
-
-    '학교 교실 학생 선생님 교과서 칠판 책상 시험 숙제 수업 교육 학원',
-
-    '바다 파도 해변 모래 섬 항구 배 선박 바닷물 해양 수영 물고기',
-
-    '산 나무 숲 등산 정상 계곡 바위 자연 산림 소나무 오솔길',
-
-    '고양이 강아지 토끼 햄스터 동물 반려동물 발톱 털 사료 애완동물',
-
-    '자동차 버스 기차 지하철 택시 자전거 트럭 교통 운전 도로 바퀴 승용차',
-
-    '병원 의사 간호사 환자 약 주사 치료 건강 진료 수술 약국',
-
-    '컴퓨터 스마트폰 태블릿 키보드 마우스 모니터 인터넷 프로그램 전자기기 노트북',
-
-    '축구 농구 야구 배구 테니스 수영 운동 경기 선수 공 스포츠 체육',
-
-    '피아노 기타 바이올린 드럼 악기 음악 노래 가수 연주 오케스트라',
-
-    '비 눈 구름 바람 태풍 번개 천둥 우산 날씨 하늘 폭풍 소나기',
-
-    '봄 여름 가을 겨울 계절 꽃 단풍 눈사람 더위 추위 기온',
-
-    '빵 케이크 쿠키 초콜릿 사탕 과자 디저트 밀가루 설탕 베이커리',
-
-    '밥 김치 라면 떡볶이 피자 햄버거 국수 음식 식당 요리 식사',
-
-    '책 소설 시 만화 도서관 작가 독서 이야기 문학 서점',
-
-    '영화 드라마 연극 배우 감독 극장 영상 촬영 대본 공연',
-
-    '달 태양 별 지구 화성 우주 행성 위성 은하 천체 로켓',
-
-    '시계 달력 시간 날짜 아침 저녁 새벽 하루 분 초 일정',
-
-    '돈 은행 지갑 동전 지폐 카드 저금 예금 가격 경제 화폐',
-
-    '연필 지우개 볼펜 가위 풀 종이 공책 필통 문구 색연필',
-
-    '냉장고 세탁기 청소기 전자레인지 에어컨 선풍기 가전제품 전기 주방',
-
-    '사자 호랑이 코끼리 기린 얼룩말 원숭이 동물원 야생동물 포유류',
-
-    '나비 벌 개미 잠자리 모기 곤충 애벌레 날개 꽃 꿀',
-
-    '장미 튤립 해바라기 민들레 꽃잎 꽃다발 화분 정원 식물',
-
-    '모자 신발 양말 셔츠 바지 코트 장갑 목도리 옷 의류 패션',
-
-    '경찰 소방관 군인 구조대 범인 안전 신고 화재 구급차 경찰서',
-
-    '사진 카메라 앨범 렌즈 사진기 추억 풍경 이미지 촬영',
-
-    '비행기 공항 여행 여권 호텔 관광 비행 항공기 승객 여행가방',
-
-    '가족 부모 형제 자매 친구 할머니 할아버지 아기 어린이',
-
-    '사랑 행복 슬픔 기쁨 분노 공포 감정 웃음 눈물 마음',
-
-    '거울 비누 수건 칫솔 치약 샴푸 욕실 세수 목욕 위생',
-
-    '지도 나침반 방향 동쪽 서쪽 남쪽 북쪽 위치 길 목적지',
-
-    '불 물 얼음 연기 열 온도 증기 냉기 에너지 화염',
-
-    '왕 왕관 궁전 왕자 공주 기사 성 왕국 역사 보물',
-
-    '로봇 인공지능 기계 기술 과학 연구 실험 발명 센서 자동화',
-
-    '기억 약속 비밀 소문 질투 자유 평화 용기 희망 꿈 상상',
-
-    '계단 엘리베이터 건물 아파트 창문 현관 지붕 벽돌 복도',
-
-    '축제 생일 선물 파티 풍선 행사 기념일 초대 편지'
-
-].map(s => s.split(' '));
-
-const fallback = [...new Set(groups.flat())];
-
-let pool = [...fallback];
-let source = '기본 단어 목록';
-
-const used = new Set();
-
-
-// ========================================
-// 2. 외부 한국어 단어 데이터 불러오기
-// ========================================
-
-async function loadWords() {
-
-    try {
-
-        const urls = [
-
-            'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ko/ko_50k.txt',
-
-            'https://raw.githubusercontent.com/open-korean-text/open-korean-text/master/src/main/resources/org/openkoreantext/processor/util/noun/nouns.txt'
-
-        ];
-
-        const responses = await Promise.all(
-            urls.map(url =>
-                fetch(url, {
-                    signal: AbortSignal.timeout(20000)
-                })
-            )
-        );
-
-        if (responses.some(r => !r.ok)) {
-            throw new Error('단어 목록 연결 실패');
-        }
-
-        const [freq, nouns] = await Promise.all(
-            responses.map(r => r.text())
-        );
-
-        const nounSet = new Set(
-            nouns.split(/\r?\n/).map(
-                x => x.trim().split(/\s+/)[0]
-            )
-        );
-
-        const common = freq
-            .split(/\r?\n/)
-            .slice(0, 15000)
-            .map(x => x.split(/\s+/)[0])
-            .filter(w =>
-                /^[가-힣]{2,5}$/.test(w) &&
-                nounSet.has(w)
-            );
-
-        if (common.length < 300) {
-            throw new Error('단어 데이터 부족');
-        }
-
-        pool = [...new Set([
-            ...common,
-            ...fallback
-        ])];
-
-        source = `공개 한국어 단어 ${pool.length}개`;
-
-    } catch (error) {
-
-        source = `기본 단어 ${pool.length}개 · 외부 목록 연결 실패`;
-
-    }
-}
-
-
-// ========================================
-// 3. 게임 상태
+// 1. 기본 설정
 // ========================================
 
 const $ = id => document.getElementById(id);
@@ -533,24 +438,490 @@ const $ = id => document.getElementById(id);
 const norm = s => s
     .trim()
     .normalize('NFC')
-    .replace(/\s+/g, '')
-    .toLowerCase();
+    .replace(/\s+/g, '');
 
-let extractor;
+const CONFIG = {
 
-let secret = '';
-let target = null;
-let history = [];
-let count = 0;
-let attempts = 0;
-let busy = false;
-let stage = 'setup';
+    threshold: 95,
 
-const cache = new Map();
+    maxHints: 10,
+
+    weights: {
+        meaning: 0.40,
+        context: 0.35,
+        relation: 0.25
+    },
+
+    autoCandidates: 12
+
+};
 
 
 // ========================================
-// 4. 가로축 생성
+// 2. 문제 단어 목록
+//
+// 고유어 및 일상적인 한자어 중심
+// 외래어, 외국어 음역 표현 제외
+// ========================================
+
+const wordText = `
+
+하늘 구름 바람 비 눈 안개 이슬 서리
+번개 천둥 소나기 폭풍 태풍 무지개 햇빛
+햇살 달빛 별빛 그림자 날씨 기온 온도
+계절 봄 여름 가을 겨울 더위 추위
+
+산 들판 숲 나무 풀 꽃 잎 뿌리 줄기
+가지 열매 씨앗 흙 모래 자갈 돌 바위
+계곡 언덕 고개 절벽 동굴 산길 오솔길
+강 시냇물 호수 바다 파도 해변 섬
+폭포 샘물 우물 개울 연못 습지
+
+태양 달 별 지구 우주 행성 위성 은하
+천체 하늘 별자리 일출 일몰 지평선
+수평선 낮 밤 아침 저녁 새벽 한밤중
+
+사과 배 복숭아 포도 딸기 수박 참외
+감 귤 자두 매실 살구 대추 밤 도토리
+과일 채소 곡식 쌀 보리 밀 콩 팥
+감자 고구마 배추 무 당근 양파 마늘
+오이 가지 호박 버섯 상추 고추 깻잎
+
+고양이 강아지 개 소 말 돼지 양 염소
+토끼 사슴 호랑이 사자 코끼리 기린
+원숭이 고릴라 곰 여우 늑대 다람쥐
+고슴도치 두더지 너구리 수달 물개
+고래 상어 돌고래 물고기 붕어 잉어
+참새 까치 까마귀 독수리 비둘기 제비
+오리 거위 닭 병아리 부엉이 올빼미
+나비 벌 개미 모기 파리 잠자리
+메뚜기 사마귀 매미 지렁이 달팽이
+거북이 개구리 뱀 도마뱀 악어
+동물 식물 곤충 새 짐승 물짐승
+날개 발톱 부리 깃털 꼬리 털 비늘
+
+밥 국 반찬 김치 된장 고추장 간장
+소금 설탕 밀가루 떡 국수 만두
+죽 두부 순대 떡볶이 잡채 비빔밥
+불고기 갈비 삼겹살 국밥 냉면
+계란 달걀 우유 고기 생선 음식
+식사 요리 간식 과자 빵 사탕
+식당 주방 부엌 숟가락 젓가락
+그릇 접시 냄비 솥 도마 칼
+주전자 물병 바가지 국자 밥상
+
+학교 학생 선생님 교사 교실 교과서
+칠판 책상 의자 시험 성적 숙제 수업
+교육 학원 공부 학습 과목 문제 정답
+오답 질문 답변 발표 토론 토의
+수학 과학 역사 문학 국어 사회
+경제 정치 법률 철학 지리 미술 음악
+체육 도서관 책 공책 연필 지우개
+필통 종이 가위 풀 색연필 자
+글씨 문장 글자 단어 이름 제목
+소설 이야기 동화 시 만화 독서
+작가 시인 독자 지식 학문 연구
+
+돈 은행 예금 적금 저금 저축
+통장 이자 대출 채무 빚 재산 자산
+소득 수입 지출 소비 생산 투자
+금융 화폐 동전 지폐 현금 지갑
+가격 비용 가치 물가 시장 상점
+가게 상품 물건 판매 구매 거래
+계약 약속 신용 신뢰 보험 세금
+재정 예산 수익 이익 손해 손실
+회사 기업 직장 직업 노동 임금
+월급 봉급 급여 상금 용돈
+
+집 건물 아파트 방 거실 마루
+창문 문 현관 지붕 벽 천장 바닥
+계단 복도 기둥 담장 대문 울타리
+마당 정원 화분 화단 벽돌 지하
+다락방 창고 헛간 지하실 옥상
+침대 이불 베개 담요 장롱 옷장
+서랍 거울 시계 달력 전등
+책장 선반 식탁 방석 돗자리
+
+옷 신발 양말 바지 치마 모자
+장갑 목도리 허리띠 주머니
+단추 실 바늘 천 가죽 비단
+수건 비누 칫솔 치약 세수 목욕
+욕실 화장실 세탁 빨래 청소
+빗자루 걸레 쓰레기 먼지
+냉장고 세탁기 청소기 선풍기
+전자레인지 전기 전선 전구
+
+자동차 기차 열차 지하철 자전거
+비행기 배 선박 항공기 수레
+도로 길 골목 거리 교차로
+신호등 횡단보도 인도 다리 터널
+교통 운전 여행 관광 여권
+공항 항구 역 정류장 승객
+출발 도착 목적지 방향 위치
+지도 나침반 동쪽 서쪽 남쪽 북쪽
+
+병원 의사 간호사 환자 약 약국
+주사 치료 진료 수술 건강 질병
+감기 열 기침 상처 통증 감염
+피 혈액 뼈 근육 피부 심장 폐
+간 위장 뇌 신경 혈관 세포
+몸 머리 얼굴 눈 코 입 귀
+이마 볼 턱 목 어깨 팔 손
+손가락 다리 발 발가락 무릎
+허리 가슴 배 등 치아 혀
+
+가족 부모 아버지 어머니 형제 자매
+형 누나 언니 오빠 동생 할머니
+할아버지 아기 어린이 어른 친구
+이웃 친척 부부 남편 아내 자녀
+사람 인간 인생 세상 사회 공동체
+
+사랑 우정 행복 기쁨 슬픔 분노
+공포 두려움 용기 희망 절망
+질투 미움 증오 후회 걱정 불안
+평화 자유 정의 책임 의무 권리
+기억 추억 상상 꿈 소망 욕심
+감정 마음 생각 느낌 판단 의심
+비밀 소문 약속 거짓 진실 사실
+믿음 신뢰 존경 감사 사과 용서
+실망 만족 자부심 자존심 자신감
+고독 외로움 그리움 설렘 웃음 눈물
+
+경찰 군인 소방관 구조대 범인
+경찰서 소방서 법원 재판 판결
+범죄 사건 사고 신고 수사 증거
+법 규칙 질서 안전 위험 화재
+재난 구조 구급차 보호 방어
+공격 전쟁 전투 군대 무기 방패
+평화 협상 동맹 승리 패배
+
+나라 국가 국민 시민 정부 대통령
+국회 선거 투표 후보 대표 정당
+정책 제도 행정 지방 도시 농촌
+마을 고향 수도 인구 주민
+문화 전통 풍습 예절 역사 유물
+왕 왕관 왕자 공주 궁전 왕국
+보물 성곽 무덤 유적 신화 전설
+
+축구 농구 야구 배구 수영 달리기
+걷기 등산 운동 경기 선수 심판
+공 골대 운동장 체육관 경기장
+경쟁 우승 준우승 기록 점수
+응원 훈련 연습 실력 능력 기술
+
+노래 음악 악기 가수 연주 공연
+무대 관객 배우 감독 영화 연극
+극장 대본 촬영 사진 사진기
+그림 화가 작품 예술 조각
+전시회 박물관 미술관 색깔
+빨강 파랑 노랑 초록 보라
+검정 하양 회색 빛 어둠
+
+시간 시계 날짜 달력 하루
+일주일 한달 일년 과거 현재 미래
+순간 시작 끝 과정 결과 원인
+기회 계획 일정 목표 목적 방법
+성공 실패 노력 도전 경험
+발전 변화 성장 발전 가능성
+문제 해결 선택 결정 행동
+관찰 실험 발견 발명 과학 기술
+기계 장치 도구 재료 물질
+불 물 얼음 증기 연기 열
+냉기 화염 압력 속도 거리
+무게 길이 높이 넓이 부피
+힘 운동 중력 자석 전기 소리
+진동 파동 빛 색깔
+
+축제 생일 선물 풍선 행사 기념일
+초대 편지 소식 전화 연락 대화
+인사 만남 이별 방문 여행 휴가
+휴식 잠 수면 꿈 피로
+명절 설날 추석 세배 제사
+결혼 장례 잔치 모임 회의
+
+농부 어부 목수 화가 작가
+상인 장사 농사 수확 밭 논
+농장 과수원 목장 양식장
+가뭄 홍수 지진 산불 환경
+오염 쓰레기 자원 자연 보호
+
+`;
+
+const blocked = new Set([
+
+    '고릴라',
+    '아파트',
+    '터널'
+
+]);
+
+const pool = [...new Set(
+
+    wordText
+        .trim()
+        .split(/\s+/)
+        .filter(w =>
+            /^[가-힣]{1,5}$/.test(w) &&
+            !blocked.has(w)
+        )
+
+)];
+
+const used = new Set();
+
+
+// ========================================
+// 3. 일부 다의어 및 중요 단어의 정의
+//
+// 사전 전체가 아니라 보조 정의 데이터
+// 등록되지 않은 단어는 원래 단어로 평가
+// ========================================
+
+const definitions = {
+
+    '예금': '금융기관에 돈을 맡기는 일 또는 맡긴 돈',
+
+    '적금': '일정한 기간 동안 정기적으로 돈을 맡기는 저축 방식',
+
+    '저금': '돈을 모아서 저축하는 일',
+
+    '저축': '미래에 사용하기 위해 돈을 모아 두는 일',
+
+    '은행': '예금과 대출 등의 금융 업무를 수행하는 기관',
+
+    '통장': '금융기관의 예금과 거래 내역을 기록하는 증서',
+
+    '대출': '금융기관 등에서 돈을 빌리는 일',
+
+    '이자': '돈을 빌리거나 맡긴 대가로 지급되는 금액',
+
+    '금융상품': '금융기관에서 제공하는 예금 대출 투자 등의 상품',
+
+    '금융': '돈을 빌리거나 맡기고 거래하는 경제 활동',
+
+    '돈': '상품과 서비스를 교환하는 데 사용하는 화폐',
+
+    '경제': '재화와 서비스를 생산하고 분배하며 소비하는 활동',
+
+    '문': '건물이나 방의 출입구를 여닫는 시설',
+
+    '나무': '목질의 줄기와 가지를 가진 식물',
+
+    '소나무': '늘 푸른 바늘 모양의 잎을 가진 나무',
+
+    '버섯': '균류의 자실체',
+
+    '물': '생명 유지에 필요한 투명한 액체',
+
+    '바람': '공기가 이동하는 자연 현상',
+
+    '질책': '잘못을 꾸짖고 나무라는 행위',
+
+    '학교': '학생을 교육하는 기관',
+
+    '고양이': '사람과 함께 생활하기도 하는 고양잇과 동물',
+
+    '자동차': '동력으로 도로를 이동하는 운송 수단'
+
+};
+
+function describe(word) {
+
+    const definition = definitions[word];
+
+    return definition
+        ? `${word}: ${definition}`
+        : word;
+
+}
+
+
+// ========================================
+// 4. 게임 상태
+// ========================================
+
+let classifier = null;
+
+let secret = '';
+
+let history = [];
+
+let count = 0;
+
+let attempts = 0;
+
+let busy = false;
+
+let stage = 'setup';
+
+const scoreCache = new Map();
+
+
+// ========================================
+// 5. 유사도 평가 엔진
+//
+// 두 단어를 함께 입력하는 NLI 방식
+// 전체 사전의 순위와 무관하게 평가
+// ========================================
+
+async function evaluateRelation(
+    wordA,
+    wordB,
+    positive,
+    negative
+) {
+
+    const text =
+        `첫 번째 개념은 ${describe(wordA)}이다. ` +
+        `두 번째 개념은 ${describe(wordB)}이다.`;
+
+    const result = await classifier(
+
+        text,
+
+        [positive, negative],
+
+        {
+            hypothesis_template: '이 두 개념은 {}.',
+            multi_label: false
+        }
+
+    );
+
+    const index = result.labels.indexOf(positive);
+
+    if (index === -1) {
+        throw new Error('AI 평가 결과 오류');
+    }
+
+    const value = Number(result.scores[index]);
+
+    if (!Number.isFinite(value)) {
+        throw new Error('유효하지 않은 AI 점수');
+    }
+
+    return Math.max(0, Math.min(1, value)) * 100;
+
+}
+
+
+// ========================================
+// 6. 세 가지 평가 항목 계산
+// ========================================
+
+async function analyze(wordA, wordB) {
+
+    wordA = norm(wordA);
+    wordB = norm(wordB);
+
+    if (!classifier) {
+        throw new Error('AI 모델 준비 중');
+    }
+
+    if (wordA === wordB) {
+
+        return {
+            meaning: 100,
+            context: 100,
+            relation: 100,
+            total: 100
+        };
+
+    }
+
+    // 입력 순서에 따른 결과 차이를 줄이기 위해
+    // 항상 동일한 순서로 두 단어를 입력
+
+    const pair = [wordA, wordB].sort();
+
+    const key = JSON.stringify(pair);
+
+    if (scoreCache.has(key)) {
+        return scoreCache.get(key);
+    }
+
+    const [a, b] = pair;
+
+    const meaning = await evaluateRelation(
+
+        a,
+        b,
+
+        '뜻과 핵심 개념이 매우 비슷하다',
+
+        '뜻과 핵심 개념이 서로 다르다'
+
+    );
+
+    const context = await evaluateRelation(
+
+        a,
+        b,
+
+        '일상생활에서 같은 상황이나 문맥에 밀접하게 연결된다',
+
+        '일상생활에서 사용되는 상황이나 문맥이 서로 관련 없다'
+
+    );
+
+    const relation = await evaluateRelation(
+
+        a,
+        b,
+
+        '기능 목적 대상 분류 또는 개념 사이에 직접적이고 밀접한 관계가 있다',
+
+        '기능 목적 대상 분류 또는 개념 사이에 뚜렷한 관계가 없다'
+
+    );
+
+    const rawTotal =
+
+        meaning * CONFIG.weights.meaning +
+
+        context * CONFIG.weights.context +
+
+        relation * CONFIG.weights.relation;
+
+    const total = Math.min(
+
+        99.9,
+
+        Math.round(rawTotal * 10) / 10
+
+    );
+
+    const result = {
+
+        meaning,
+        context,
+        relation,
+        total
+
+    };
+
+    scoreCache.set(key, result);
+
+    return result;
+
+}
+
+
+// ========================================
+// 7. 게임용 유사도 함수
+// ========================================
+
+async function score(word) {
+
+    const result = await analyze(secret, word);
+
+    return result.total;
+
+}
+
+
+// ========================================
+// 8. 가로축 생성
 // ========================================
 
 for (let i = 0; i <= 10; i++) {
@@ -558,6 +929,7 @@ for (let i = 0; i <= 10; i++) {
     const el = document.createElement('span');
 
     el.style.left = i * 10 + '%';
+
     el.textContent = (100 - i * 10) + '%';
 
     $('axis').append(el);
@@ -566,40 +938,61 @@ for (let i = 0; i <= 10; i++) {
 
 
 // ========================================
-// 5. 랜덤 단어 3개 출제
+// 9. 무작위 문제 단어 선정
 // ========================================
+
+function shuffleArray(array) {
+
+    const result = [...array];
+
+    for (let i = result.length - 1; i > 0; i--) {
+
+        const j = Math.floor(
+            Math.random() * (i + 1)
+        );
+
+        [result[i], result[j]] =
+            [result[j], result[i]];
+
+    }
+
+    return result;
+
+}
 
 function choose() {
 
-    let p = pool.filter(w => !used.has(w));
+    let available = pool.filter(
+        w => !used.has(w)
+    );
 
-    if (p.length < 3) {
+    if (available.length < 3) {
+
         used.clear();
-        p = [...pool];
-    }
 
-    for (let i = 0; i < 3; i++) {
-
-        const j = i + Math.floor(
-            Math.random() * (p.length - i)
-        );
-
-        [p[i], p[j]] = [p[j], p[i]];
+        available = [...pool];
 
     }
+
+    const selected =
+        shuffleArray(available).slice(0, 3);
 
     $('choices').replaceChildren();
 
-    for (const w of p.slice(0, 3)) {
+    for (const word of selected) {
 
-        const b = document.createElement('button');
+        const button =
+            document.createElement('button');
 
-        b.textContent = w;
-        b.disabled = !extractor || busy;
+        button.textContent = word;
 
-        b.onclick = () => selectWord(w);
+        button.disabled =
+            !classifier || busy;
 
-        $('choices').append(b);
+        button.onclick =
+            () => selectWord(word);
+
+        $('choices').append(button);
 
     }
 
@@ -607,7 +1000,7 @@ function choose() {
 
 
 // ========================================
-// 6. 버튼 잠금
+// 10. 버튼 잠금
 // ========================================
 
 function lock(value) {
@@ -615,73 +1008,32 @@ function lock(value) {
     busy = value;
 
     $('reset').disabled = value;
+
     $('shuffle').disabled = value;
 
-    for (const b of document.querySelectorAll(
+    $('openTest').disabled = value;
+
+    $('closeTest').disabled = value;
+
+    $('runTest').disabled =
+        value || !classifier;
+
+    $('start').disabled = value;
+
+    for (const button of document.querySelectorAll(
         'form button, #choices button'
     )) {
-        b.disabled = value || !extractor;
+
+        button.disabled =
+            value || !classifier;
+
     }
 
 }
 
 
 // ========================================
-// 7. AI 단어 벡터 계산
-// ========================================
-
-async function vec(word) {
-
-    if (!cache.has(word)) {
-
-        const tensor = await extractor(word, {
-            pooling: 'mean',
-            normalize: true
-        });
-
-        cache.set(
-            word,
-            Array.from(tensor.data)
-        );
-
-    }
-
-    return cache.get(word);
-
-}
-
-
-// ========================================
-// 8. 유사도 측정
-// ========================================
-
-async function score(word) {
-
-    const a = await vec(word);
-
-    let dot = 0;
-
-    for (let i = 0; i < a.length; i++) {
-        dot += a[i] * target[i];
-    }
-
-    const cosine = Math.max(
-        0,
-        Math.min(1, dot)
-    );
-
-    const similarity =
-        Math.round(
-            1000 * Math.sqrt(cosine)
-        ) / 10;
-
-    return Math.min(99.9, similarity);
-
-}
-
-
-// ========================================
-// 9. 화면 전환
+// 11. 화면 전환
 // ========================================
 
 function show(s) {
@@ -689,29 +1041,37 @@ function show(s) {
     stage = s;
 
     for (const id of [
+
         'setup',
         'handoff',
         'game',
-        'result'
+        'result',
+        'test'
+
     ]) {
 
         $(id).hidden = id !== (
+
             ['hint', 'guess'].includes(s)
                 ? 'game'
                 : s
+
         );
 
     }
 
     $('hint').hidden = s !== 'hint';
+
     $('guess').hidden = s !== 'guess';
 
     $('phase').textContent =
+
         s === 'guess'
             ? '04. 정답 도전'
             : '03. 힌트 제시';
 
     $('instruction').textContent =
+
         s === 'guess'
             ? '도전자가 문제 단어를 맞히세요.'
             : '출제자가 힌트 단어를 입력하세요.';
@@ -722,25 +1082,31 @@ function show(s) {
 
 
 // ========================================
-// 10. 유사도 그래프 업데이트
+// 12. 유사도 그래프
 // ========================================
 
 function update() {
 
     $('count').textContent =
-        `이번 차수 힌트 ${count}/10 · 전체 ${history.length}개`;
+
+        `이번 차수 힌트 ${count}/${CONFIG.maxHints}` +
+
+        ` · 전체 ${history.length}개`;
 
     $('attempts').textContent =
+
         `정답 도전 ${attempts}회`;
 
     $('progress').replaceChildren();
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < CONFIG.maxHints; i++) {
 
         const bar = document.createElement('div');
 
         if (i < count) {
+
             bar.className = 'active';
+
         }
 
         $('progress').append(bar);
@@ -751,43 +1117,64 @@ function update() {
 
     plot.replaceChildren();
 
+    // 화면에 표시하는 순서만 정렬
+    // 유사도 점수 자체는 변경하지 않음
+
     const sorted = [...history].sort(
+
         (a, b) => b.score - a.score
+
     );
 
-    for (const h of sorted) {
+    for (const hint of sorted) {
 
         const lane = document.createElement('div');
+
         lane.className = 'lane';
 
         const dot = document.createElement('span');
+
         dot.className = 'dot';
-        dot.style.left = (100 - h.score) + '%';
+
+        dot.style.left =
+            (100 - hint.score) + '%';
 
         const tag = document.createElement('span');
 
         tag.className =
+
             'tag ' +
-            (h.auto ? 'auto' :
-                h.score >= 95 ? 'high' : '');
+
+            (
+                hint.auto
+                    ? 'auto'
+                    : hint.score >= CONFIG.threshold
+                        ? 'high'
+                        : ''
+            );
 
         tag.textContent =
-            `${h.word} ${h.score.toFixed(1)}%` +
-            (h.auto ? ' · 자동' : '');
 
-        if (h.score >= 50) {
+            `${hint.word} ${hint.score.toFixed(1)}%` +
+
+            (hint.auto ? ' · 자동' : '');
+
+        if (hint.score >= 50) {
 
             tag.style.left =
-                `calc(${100 - h.score}% + 7px)`;
+
+                `calc(${100 - hint.score}% + 7px)`;
 
         } else {
 
             tag.style.right =
-                `calc(${h.score}% + 7px)`;
+
+                `calc(${hint.score}% + 7px)`;
 
         }
 
         lane.append(dot, tag);
+
         plot.append(lane);
 
     }
@@ -796,43 +1183,26 @@ function update() {
 
 
 // ========================================
-// 11. 문제 단어 선택 및 비공개
+// 13. 문제 단어 선택
 // ========================================
 
-async function selectWord(word) {
+function selectWord(word) {
 
-    if (busy || !extractor) return;
+    if (busy || !classifier) return;
 
-    lock(true);
+    secret = word;
 
-    try {
+    used.add(word);
 
-        target = await vec(word);
+    $('choices').replaceChildren();
 
-        secret = word;
-
-        used.add(word);
-
-        $('choices').replaceChildren();
-
-        show('handoff');
-
-    } catch (error) {
-
-        $('status').textContent =
-            '단어 분석 실패. 다시 선택하세요.';
-
-    } finally {
-
-        lock(false);
-
-    }
+    show('handoff');
 
 }
 
 
 // ========================================
-// 12. 새 라운드
+// 14. 새 라운드
 // ========================================
 
 function reset() {
@@ -840,17 +1210,27 @@ function reset() {
     if (busy) return;
 
     secret = '';
-    target = null;
+
     history = [];
+
     count = 0;
+
     attempts = 0;
 
     $('word').value = '';
+
     $('answer').value = '';
+
     $('resultWord').textContent = '';
+
     $('message').textContent = '';
 
+    $('testScore').textContent = '--%';
+
+    $('testDetail').textContent = '';
+
     show('setup');
+
     choose();
 
 }
@@ -858,76 +1238,189 @@ function reset() {
 $('reset').onclick = () => {
 
     if (
+
         stage === 'setup' ||
+
         stage === 'result' ||
+
+        stage === 'test' ||
+
         confirm('현재 라운드를 종료할까요?')
+
     ) {
+
         reset();
+
     }
 
 };
 
 $('again').onclick = reset;
+
 $('shuffle').onclick = choose;
+
 $('start').onclick = () => show('hint');
 
 
 // ========================================
-// 13. 자동 힌트 선정
+// 15. 자동 힌트 후보
+//
+// 자동 힌트 탐색용 보조 목록
+// 유사도 점수를 미리 지정하지 않음
+// ========================================
+
+const relatedGroups = [
+
+    '예금 적금 저금 저축 은행 통장 이자 대출 금융상품 돈 금융 경제 자산 재산 현금 지폐',
+
+    '나무 소나무 숲 산림 목재 가지 뿌리 줄기 잎 식물 열매 버섯 그늘',
+
+    '사과 배 복숭아 포도 과일 자두 과수원 열매 씨앗 감 귤',
+
+    '학교 교실 학생 교사 선생님 교육 학습 공부 시험 성적 교과서',
+
+    '병원 의사 간호사 환자 약 치료 질병 건강 진료 수술',
+
+    '바다 해양 파도 해변 물고기 고래 섬 바닷물 항구 선박',
+
+    '사랑 우정 행복 감정 마음 연인 부부 가족 그리움',
+
+    '자동차 기차 열차 자전거 운전 도로 교통 바퀴 승객',
+
+    '시간 시계 달력 날짜 하루 순간 과거 현재 미래',
+
+    '돈 화폐 동전 지폐 현금 가격 재산 자산 지갑',
+
+    '비 구름 바람 소나기 폭풍 태풍 날씨 우산 번개',
+
+    '가족 부모 자녀 형제 자매 어머니 아버지 친척',
+
+    '책 소설 문학 작가 독자 이야기 독서 도서관',
+
+    '경찰 범죄 범인 수사 사건 증거 경찰서 법원',
+
+    '축구 운동 경기 선수 공 골대 운동장 심판',
+
+    '불 화재 화염 열 연기 소방관 재난',
+
+    '물 얼음 증기 액체 바다 강 호수',
+
+    '기억 추억 과거 경험 생각 회상 망각',
+
+    '자유 권리 평등 정의 책임 민주주의',
+
+    '행복 기쁨 즐거움 만족 웃음 사랑',
+
+    '슬픔 눈물 고통 절망 이별 불행',
+
+    '꽃 꽃잎 꽃다발 장미 식물 화분 정원',
+
+    '고양이 강아지 동물 반려동물 털 발톱',
+
+    '산 등산 정상 언덕 계곡 바위 산길',
+
+    '문 창문 현관 대문 출입구 건물 방',
+
+    '음식 식사 요리 반찬 밥 식당 주방',
+
+    '여행 관광 휴가 여권 공항 비행기',
+
+    '전쟁 전투 군인 군대 평화 공격 방어',
+
+    '직장 회사 기업 직업 월급 임금 노동',
+
+    '시험 문제 정답 오답 성적 평가 공부',
+
+    '사진 사진기 촬영 그림 영상 기록 추억'
+
+].map(s => s.split(' '));
+
+
+// ========================================
+// 16. 자동 힌트 선정
 // ========================================
 
 async function autoHint() {
 
-    const available = pool.filter(w =>
-        w !== secret &&
-        !history.some(h => h.word === w)
+    const excluded = new Set([
+
+        secret,
+
+        ...history.map(h => h.word)
+
+    ]);
+
+    const directCandidates = [
+
+        ...new Set(
+
+            relatedGroups
+
+                .filter(g => g.includes(secret))
+
+                .flat()
+
+        )
+
+    ].filter(w => !excluded.has(w));
+
+    const randomCandidates = shuffleArray(
+
+        pool.filter(w => !excluded.has(w))
+
     );
 
-    const related = [...new Set([
+    const candidates = [...new Set([
 
-        ...groups
-            .filter(g => g.includes(secret))
-            .flat(),
+        ...directCandidates,
 
-        ...available.filter(w =>
-            w.includes(secret) ||
-            secret.includes(w)
-        ),
+        ...randomCandidates
 
-        ...available
-            .map(w => [Math.random(), w])
-            .sort((a, b) => a[0] - b[0])
-            .slice(0, 48)
-            .map(x => x[1])
+    ])].slice(0, CONFIG.autoCandidates);
 
-    ])].filter(w => available.includes(w));
-
-    if (!related.length) return false;
+    if (!candidates.length) return false;
 
     let best = null;
 
-    for (let i = 0; i < related.length; i++) {
+    for (let i = 0; i < candidates.length; i++) {
 
-        const word = related[i];
+        const word = candidates[i];
 
         $('message').textContent =
-            `자동 힌트 분석 중… ${i + 1}/${related.length}`;
 
-        const s = await score(word);
+            `자동 힌트 분석 중… ${i + 1}/${candidates.length}`;
 
-        if (!best || s > best.score) {
+        try {
 
-            best = {
-                word,
-                score: s,
-                auto: true
-            };
+            const s = await score(word);
+
+            if (!best || s > best.score) {
+
+                best = {
+
+                    word,
+
+                    score: s,
+
+                    auto: true
+
+                };
+
+            }
+
+        } catch (error) {
+
+            console.error(error);
 
         }
 
     }
 
+    if (!best) return false;
+
     history.push(best);
+
+    update();
 
     return true;
 
@@ -935,7 +1428,7 @@ async function autoHint() {
 
 
 // ========================================
-// 14. 힌트 제출
+// 17. 힌트 제출
 // ========================================
 
 $('hint').onsubmit = async e => {
@@ -951,6 +1444,7 @@ $('hint').onsubmit = async e => {
     if (!/^[가-힣]{1,15}$/.test(word)) {
 
         $('message').textContent =
+
             '한글 단어를 입력하세요.';
 
         return;
@@ -958,12 +1452,16 @@ $('hint').onsubmit = async e => {
     }
 
     if (
+
         word === secret ||
+
         history.some(h => h.word === word)
+
     ) {
 
         $('message').textContent =
-            '사용할 수 없는 단어입니다. 다른 단어를 입력하세요.';
+
+            '정답 자체 또는 이미 공개된 단어는 사용할 수 없습니다.';
 
         return;
 
@@ -973,67 +1471,77 @@ $('hint').onsubmit = async e => {
 
     try {
 
-        if (count < 10) {
+        $('message').textContent =
+
+            '두 단어의 의미와 관계를 분석 중…';
+
+        const s = await score(word);
+
+        history.push({
+
+            word,
+
+            score: s
+
+        });
+
+        count++;
+
+        $('word').value = '';
+
+        $('message').textContent =
+
+            `${word} · ${s.toFixed(1)}%`;
+
+        update();
+
+        // 95% 이상일 경우 정답 도전
+
+        if (s >= CONFIG.threshold) {
+
+            show('guess');
 
             $('message').textContent =
-                '유사도 분석 중…';
 
-            const s = await score(word);
+                '95% 도달! 정답에 도전하세요.';
 
-            history.push({
-                word,
-                score: s
-            });
-
-            count++;
-
-            $('word').value = '';
-
-            $('message').textContent =
-                `${word} · ${s.toFixed(1)}%`;
-
-            update();
-
-            // 95% 이상이면 정답 도전
-
-            if (s >= 95) {
-
-                show('guess');
-
-                $('message').textContent =
-                    '95% 도달! 정답에 도전하세요.';
-
-                return;
-
-            }
+            return;
 
         }
 
         // 힌트 10개 도달 시 자동 힌트
 
-        if (count >= 10) {
+        if (count >= CONFIG.maxHints) {
 
-            $('message').textContent =
-                '자동 힌트 분석 중…';
+            let success = false;
 
-            const ok = await autoHint();
+            try {
+
+                success = await autoHint();
+
+            } catch (error) {
+
+                console.error(error);
+
+            }
 
             show('guess');
 
-            $('message').textContent = ok
+            $('message').textContent = success
+
                 ? '자동 힌트 공개! 정답에 도전하세요.'
-                : '정답에 도전하세요.';
+
+                : '자동 힌트 분석 실패. 정답 도전으로 이동합니다.';
 
         }
 
     } catch (error) {
 
-        $('message').textContent =
-            '분석 실패. 다시 제출해 주세요.';
+        console.error(error);
 
-        if (count >= 10) {
-            $('word').value = '재시도';
-        }
+        $('message').textContent =
+
+            '유사도 분석 실패. 다시 제출해 주세요.';
 
     } finally {
 
@@ -1045,7 +1553,7 @@ $('hint').onsubmit = async e => {
 
 
 // ========================================
-// 15. 정답 제출
+// 18. 정답 제출
 // ========================================
 
 $('guess').onsubmit = e => {
@@ -1067,7 +1575,10 @@ $('guess').onsubmit = e => {
         $('resultWord').textContent = secret;
 
         $('summary').textContent =
-            `전체 힌트 ${history.length}개 · 정답 도전 ${attempts}회`;
+
+            `전체 힌트 ${history.length}개` +
+
+            ` · 정답 도전 ${attempts}회`;
 
         show('result');
 
@@ -1078,6 +1589,7 @@ $('guess').onsubmit = e => {
         show('hint');
 
         $('message').textContent =
+
             '오답! 기존 힌트를 유지하고 다시 힌트를 제시하세요.';
 
     }
@@ -1086,52 +1598,182 @@ $('guess').onsubmit = e => {
 
 
 // ========================================
-// 16. AI 모델 초기화
+// 19. 유사도 테스트 기능
+// ========================================
+
+$('openTest').onclick = () => {
+
+    if (busy) return;
+
+    show('test');
+
+};
+
+$('closeTest').onclick = () => {
+
+    if (busy) return;
+
+    show('setup');
+
+};
+
+$('runTest').onclick = async () => {
+
+    if (busy || !classifier) return;
+
+    const a = norm($('testA').value);
+
+    const b = norm($('testB').value);
+
+    if (!a || !b) {
+
+        $('testDetail').textContent =
+
+            '두 단어를 모두 입력하세요.';
+
+        return;
+
+    }
+
+    lock(true);
+
+    $('testScore').textContent = '분석 중…';
+
+    $('testDetail').textContent = '';
+
+    try {
+
+        const result = await analyze(a, b);
+
+        $('testScore').textContent =
+
+            result.total.toFixed(1) + '%';
+
+        $('testDetail').textContent =
+
+            `기준 단어: ${a}\n` +
+
+            `비교 단어: ${b}\n\n` +
+
+            `의미적 유사성: ${result.meaning.toFixed(1)}점\n` +
+
+            `문맥적 연관성: ${result.context.toFixed(1)}점\n` +
+
+            `관계적 연관성: ${result.relation.toFixed(1)}점\n\n` +
+
+            `가중치: 의미 40% / 문맥 35% / 관계 25%\n` +
+
+            `최종 점수: ${result.total.toFixed(1)}%`;
+
+    } catch (error) {
+
+        console.error(error);
+
+        $('testScore').textContent = '오류';
+
+        $('testDetail').textContent =
+
+            'AI 분석에 실패했습니다.';
+
+    } finally {
+
+        lock(false);
+
+    }
+
+};
+
+
+// ========================================
+// 20. AI 모델 초기화
+//
+// 무료 다국어 NLI 모델
+// 브라우저 WASM 실행
 // ========================================
 
 choose();
 
-const dictionaryReady = loadWords();
+lock(true);
 
 try {
 
     $('status').textContent =
-        'AI 모델 다운로드 및 초기화 중… 잠시 기다려 주세요.';
+
+        'AI 실행 환경 불러오는 중…';
 
     const { pipeline, env } = await import(
+
         'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2'
+
     );
 
     env.allowLocalModels = false;
 
+    env.useBrowserCache = true;
+
     env.backends.onnx.wasm.numThreads = 1;
 
-    extractor = await pipeline(
+    $('status').textContent =
 
-        'feature-extraction',
+        'AI 모델 다운로드 중… 최초 접속 시 시간이 걸릴 수 있습니다.';
 
-        'Xenova/paraphrase-multilingual-MiniLM-L12-v2',
+    classifier = await pipeline(
+
+        'zero-shot-classification',
+
+        'Xenova/mDeBERTa-v3-base-mnli-xnli',
 
         {
+
             device: 'wasm',
-            dtype: 'q8'
+
+            dtype: 'q8',
+
+            progress_callback: progress => {
+
+                if (
+
+                    progress.status === 'progress' &&
+
+                    Number.isFinite(progress.progress)
+
+                ) {
+
+                    $('status').textContent =
+
+                        'AI 모델 다운로드 중… ' +
+
+                        Math.round(progress.progress) +
+
+                        '%';
+
+                }
+
+            }
+
         }
 
     );
 
-    await dictionaryReady;
-
     $('status').textContent =
-        '● AI 준비 완료 · ' + source;
+
+        `● AI 준비 완료 · 문제 단어 ${pool.length}개`;
+
+    lock(false);
 
     choose();
 
 } catch (error) {
 
+    classifier = null;
+
     $('status').textContent =
-        'AI 로딩 실패. 인터넷 연결을 확인하고 Chrome에서 새로고침하세요.';
+
+        'AI 로딩 실패. 인터넷 연결 또는 기기 메모리를 확인하고 새로고침하세요.';
 
     console.error(error);
+
+    lock(false);
 
 }
 
