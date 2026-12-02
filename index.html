@@ -1721,7 +1721,7 @@ try {
 
         'zero-shot-classification',
 
-        'Xenova/mDeBERTa-v3-base-mnli-xnli',
+'Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7',
 
         {
 
@@ -1767,9 +1767,8 @@ try {
 
     classifier = null;
 
-    $('status').textContent =
-
-        'AI 로딩 실패. 인터넷 연결 또는 기기 메모리를 확인하고 새로고침하세요.';
+$('status').textContent =
+    'AI 로딩 실패: ' + (error.message || String(error));
 
     console.error(error);
 
