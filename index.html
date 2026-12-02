@@ -1,0 +1,1140 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HIDDEN WORD</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #080808;
+    color: white;
+    font-family: system-ui, sans-serif;
+}
+
+main {
+    max-width: 1000px;
+    margin: auto;
+    padding: 24px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+h1 {
+    font-size: clamp(26px, 5vw, 48px);
+    letter-spacing: 0.13em;
+}
+
+h2 {
+    font-size: 26px;
+}
+
+.muted {
+    color: #999;
+}
+
+button, input {
+    font: inherit;
+    border: 1px solid #555;
+    border-radius: 10px;
+    padding: 15px;
+    background: #171717;
+    color: white;
+}
+
+button {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button.primary {
+    background: white;
+    color: black;
+}
+
+button:disabled {
+    opacity: 0.35;
+}
+
+form {
+    display: flex;
+    gap: 8px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+}
+
+section {
+    margin: 32px 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.choices button {
+    font-size: clamp(20px, 4vw, 36px);
+    min-height: 110px;
+}
+
+.secret {
+    padding: 25px;
+    background: #151515;
+    border: 1px solid #333;
+    border-radius: 12px;
+    text-align: center;
+    margin: 20px 0;
+}
+
+.secret strong {
+    font-size: 36px;
+    letter-spacing: 12px;
+}
+
+.axis {
+    position: relative;
+    height: 35px;
+    margin: 25px 0 0;
+    border-bottom: 1px solid #777;
+}
+
+.axis span {
+    position: absolute;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: #aaa;
+}
+
+.axis span:first-child {
+    transform: none;
+}
+
+.axis span:last-child {
+    transform: translateX(-100%);
+}
+
+.plot {
+    position: relative;
+    min-height: 180px;
+    background: repeating-linear-gradient(
+        to right,
+        #333 0,
+        #333 1px,
+        transparent 1px,
+        transparent 10%
+    );
+    border-right: 1px solid #333;
+}
+
+.lane {
+    height: 46px;
+    position: relative;
+    border-bottom: 1px solid #222;
+}
+
+.dot {
+    position: absolute;
+    top: 18px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: white;
+    transform: translateX(-50%);
+}
+
+.tag {
+    position: absolute;
+    top: 7px;
+    white-space: nowrap;
+    background: #171717;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 14px;
+}
+
+.auto {
+    color: #ffdb80;
+}
+
+.high {
+    color: #8ce5ae;
+}
+
+.stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+    color: #bbb;
+}
+
+.progress {
+    display: flex;
+    gap: 5px;
+    margin: 15px 0;
+}
+
+.progress div {
+    flex: 1;
+    height: 5px;
+    border-radius: 5px;
+    background: #333;
+}
+
+.progress div.active {
+    background: white;
+}
+
+#message {
+    min-height: 28px;
+    color: #ffdb80;
+}
+
+#resultWord {
+    font-size: 54px;
+    font-weight: bold;
+    margin: 25px 0;
+}
+
+footer {
+    margin-top: 35px;
+    border-top: 1px solid #333;
+    padding-top: 15px;
+    font-size: 12px;
+    color: #777;
+}
+
+@media (max-width: 500px) {
+    main {
+        padding: 14px;
+    }
+
+    .choices {
+        gap: 5px;
+    }
+
+    button, input {
+        padding: 12px;
+    }
+
+    .tag {
+        font-size: 12px;
+    }
+
+    .axis span {
+        font-size: 9px;
+    }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <h1>HIDDEN WORD</h1>
+    <button id="reset">새 라운드</button>
+</header>
+
+<p id="status" class="muted">
+    AI 모델 준비 중…
+</p>
+
+<!-- 문제 단어 선정 -->
+<section id="setup">
+
+    <h2>01. 문제 단어 선정</h2>
+
+    <p>출제자만 화면을 보고 세 단어 중 하나를 선택하세요.</p>
+
+    <div id="choices" class="choices"></div>
+
+    <p>
+        <button id="shuffle">랜덤 재추첨</button>
+    </p>
+
+</section>
+
+<!-- 문제 단어 비공개 -->
+<section id="handoff" hidden>
+
+    <h2>02. 문제 단어 비공개</h2>
+
+    <div class="secret">
+        <strong>???</strong>
+        <p class="muted">문제 단어 비공개</p>
+    </div>
+
+    <p>정답을 숨겼습니다. 이제 화면을 공유하세요.</p>
+
+    <button id="start" class="primary">
+        힌트 제시 시작
+    </button>
+
+</section>
+
+<!-- 게임 진행 -->
+<section id="game" hidden>
+
+    <h2 id="phase"></h2>
+
+    <div class="stats">
+        <span id="count"></span>
+        <span id="attempts"></span>
+    </div>
+
+    <div id="progress" class="progress"></div>
+
+    <div class="secret">
+        <strong>???</strong>
+        <p class="muted">HIDDEN WORD</p>
+    </div>
+
+    <p id="instruction"></p>
+
+    <form id="hint">
+        <input
+            id="word"
+            placeholder="힌트 단어 입력"
+            autocomplete="off"
+            maxlength="30"
+            required
+        >
+        <button class="primary">공개</button>
+    </form>
+
+    <form id="guess" hidden>
+        <input
+            id="answer"
+            placeholder="정답 단어 입력"
+            autocomplete="off"
+            maxlength="30"
+            required
+        >
+        <button class="primary">정답 제출</button>
+    </form>
+
+    <p id="message" aria-live="polite"></p>
+
+    <div id="axis" class="axis"></div>
+    <div id="plot" class="plot"></div>
+
+</section>
+
+<!-- 라운드 종료 -->
+<section id="result" hidden>
+
+    <h2>ROUND COMPLETE</h2>
+
+    <p>정답입니다!</p>
+
+    <div id="resultWord"></div>
+
+    <p id="summary"></p>
+
+    <button id="again" class="primary">
+        다음 라운드
+    </button>
+
+</section>
+
+<footer>
+    HIDDEN WORD · 무료 브라우저 AI · 로그인 없음<br>
+    단어 데이터: FrequencyWords / Open Korean Text
+</footer>
+
+</main>
+
+<script type="module">
+
+// ========================================
+// 1. 기본 단어 데이터
+// ========================================
+
+const groups = [
+
+    '사과 배 복숭아 포도 딸기 수박 참외 바나나 오렌지 과일 과수원 주스 씨앗',
+
+    '학교 교실 학생 선생님 교과서 칠판 책상 시험 숙제 수업 교육 학원',
+
+    '바다 파도 해변 모래 섬 항구 배 선박 바닷물 해양 수영 물고기',
+
+    '산 나무 숲 등산 정상 계곡 바위 자연 산림 소나무 오솔길',
+
+    '고양이 강아지 토끼 햄스터 동물 반려동물 발톱 털 사료 애완동물',
+
+    '자동차 버스 기차 지하철 택시 자전거 트럭 교통 운전 도로 바퀴 승용차',
+
+    '병원 의사 간호사 환자 약 주사 치료 건강 진료 수술 약국',
+
+    '컴퓨터 스마트폰 태블릿 키보드 마우스 모니터 인터넷 프로그램 전자기기 노트북',
+
+    '축구 농구 야구 배구 테니스 수영 운동 경기 선수 공 스포츠 체육',
+
+    '피아노 기타 바이올린 드럼 악기 음악 노래 가수 연주 오케스트라',
+
+    '비 눈 구름 바람 태풍 번개 천둥 우산 날씨 하늘 폭풍 소나기',
+
+    '봄 여름 가을 겨울 계절 꽃 단풍 눈사람 더위 추위 기온',
+
+    '빵 케이크 쿠키 초콜릿 사탕 과자 디저트 밀가루 설탕 베이커리',
+
+    '밥 김치 라면 떡볶이 피자 햄버거 국수 음식 식당 요리 식사',
+
+    '책 소설 시 만화 도서관 작가 독서 이야기 문학 서점',
+
+    '영화 드라마 연극 배우 감독 극장 영상 촬영 대본 공연',
+
+    '달 태양 별 지구 화성 우주 행성 위성 은하 천체 로켓',
+
+    '시계 달력 시간 날짜 아침 저녁 새벽 하루 분 초 일정',
+
+    '돈 은행 지갑 동전 지폐 카드 저금 예금 가격 경제 화폐',
+
+    '연필 지우개 볼펜 가위 풀 종이 공책 필통 문구 색연필',
+
+    '냉장고 세탁기 청소기 전자레인지 에어컨 선풍기 가전제품 전기 주방',
+
+    '사자 호랑이 코끼리 기린 얼룩말 원숭이 동물원 야생동물 포유류',
+
+    '나비 벌 개미 잠자리 모기 곤충 애벌레 날개 꽃 꿀',
+
+    '장미 튤립 해바라기 민들레 꽃잎 꽃다발 화분 정원 식물',
+
+    '모자 신발 양말 셔츠 바지 코트 장갑 목도리 옷 의류 패션',
+
+    '경찰 소방관 군인 구조대 범인 안전 신고 화재 구급차 경찰서',
+
+    '사진 카메라 앨범 렌즈 사진기 추억 풍경 이미지 촬영',
+
+    '비행기 공항 여행 여권 호텔 관광 비행 항공기 승객 여행가방',
+
+    '가족 부모 형제 자매 친구 할머니 할아버지 아기 어린이',
+
+    '사랑 행복 슬픔 기쁨 분노 공포 감정 웃음 눈물 마음',
+
+    '거울 비누 수건 칫솔 치약 샴푸 욕실 세수 목욕 위생',
+
+    '지도 나침반 방향 동쪽 서쪽 남쪽 북쪽 위치 길 목적지',
+
+    '불 물 얼음 연기 열 온도 증기 냉기 에너지 화염',
+
+    '왕 왕관 궁전 왕자 공주 기사 성 왕국 역사 보물',
+
+    '로봇 인공지능 기계 기술 과학 연구 실험 발명 센서 자동화',
+
+    '기억 약속 비밀 소문 질투 자유 평화 용기 희망 꿈 상상',
+
+    '계단 엘리베이터 건물 아파트 창문 현관 지붕 벽돌 복도',
+
+    '축제 생일 선물 파티 풍선 행사 기념일 초대 편지'
+
+].map(s => s.split(' '));
+
+const fallback = [...new Set(groups.flat())];
+
+let pool = [...fallback];
+let source = '기본 단어 목록';
+
+const used = new Set();
+
+
+// ========================================
+// 2. 외부 한국어 단어 데이터 불러오기
+// ========================================
+
+async function loadWords() {
+
+    try {
+
+        const urls = [
+
+            'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ko/ko_50k.txt',
+
+            'https://raw.githubusercontent.com/open-korean-text/open-korean-text/master/src/main/resources/org/openkoreantext/processor/util/noun/nouns.txt'
+
+        ];
+
+        const responses = await Promise.all(
+            urls.map(url =>
+                fetch(url, {
+                    signal: AbortSignal.timeout(20000)
+                })
+            )
+        );
+
+        if (responses.some(r => !r.ok)) {
+            throw new Error('단어 목록 연결 실패');
+        }
+
+        const [freq, nouns] = await Promise.all(
+            responses.map(r => r.text())
+        );
+
+        const nounSet = new Set(
+            nouns.split(/\r?\n/).map(
+                x => x.trim().split(/\s+/)[0]
+            )
+        );
+
+        const common = freq
+            .split(/\r?\n/)
+            .slice(0, 15000)
+            .map(x => x.split(/\s+/)[0])
+            .filter(w =>
+                /^[가-힣]{2,5}$/.test(w) &&
+                nounSet.has(w)
+            );
+
+        if (common.length < 300) {
+            throw new Error('단어 데이터 부족');
+        }
+
+        pool = [...new Set([
+            ...common,
+            ...fallback
+        ])];
+
+        source = `공개 한국어 단어 ${pool.length}개`;
+
+    } catch (error) {
+
+        source = `기본 단어 ${pool.length}개 · 외부 목록 연결 실패`;
+
+    }
+}
+
+
+// ========================================
+// 3. 게임 상태
+// ========================================
+
+const $ = id => document.getElementById(id);
+
+const norm = s => s
+    .trim()
+    .normalize('NFC')
+    .replace(/\s+/g, '')
+    .toLowerCase();
+
+let extractor;
+
+let secret = '';
+let target = null;
+let history = [];
+let count = 0;
+let attempts = 0;
+let busy = false;
+let stage = 'setup';
+
+const cache = new Map();
+
+
+// ========================================
+// 4. 가로축 생성
+// ========================================
+
+for (let i = 0; i <= 10; i++) {
+
+    const el = document.createElement('span');
+
+    el.style.left = i * 10 + '%';
+    el.textContent = (100 - i * 10) + '%';
+
+    $('axis').append(el);
+
+}
+
+
+// ========================================
+// 5. 랜덤 단어 3개 출제
+// ========================================
+
+function choose() {
+
+    let p = pool.filter(w => !used.has(w));
+
+    if (p.length < 3) {
+        used.clear();
+        p = [...pool];
+    }
+
+    for (let i = 0; i < 3; i++) {
+
+        const j = i + Math.floor(
+            Math.random() * (p.length - i)
+        );
+
+        [p[i], p[j]] = [p[j], p[i]];
+
+    }
+
+    $('choices').replaceChildren();
+
+    for (const w of p.slice(0, 3)) {
+
+        const b = document.createElement('button');
+
+        b.textContent = w;
+        b.disabled = !extractor || busy;
+
+        b.onclick = () => selectWord(w);
+
+        $('choices').append(b);
+
+    }
+
+}
+
+
+// ========================================
+// 6. 버튼 잠금
+// ========================================
+
+function lock(value) {
+
+    busy = value;
+
+    $('reset').disabled = value;
+    $('shuffle').disabled = value;
+
+    for (const b of document.querySelectorAll(
+        'form button, #choices button'
+    )) {
+        b.disabled = value || !extractor;
+    }
+
+}
+
+
+// ========================================
+// 7. AI 단어 벡터 계산
+// ========================================
+
+async function vec(word) {
+
+    if (!cache.has(word)) {
+
+        const tensor = await extractor(word, {
+            pooling: 'mean',
+            normalize: true
+        });
+
+        cache.set(
+            word,
+            Array.from(tensor.data)
+        );
+
+    }
+
+    return cache.get(word);
+
+}
+
+
+// ========================================
+// 8. 유사도 측정
+// ========================================
+
+async function score(word) {
+
+    const a = await vec(word);
+
+    let dot = 0;
+
+    for (let i = 0; i < a.length; i++) {
+        dot += a[i] * target[i];
+    }
+
+    const cosine = Math.max(
+        0,
+        Math.min(1, dot)
+    );
+
+    const similarity =
+        Math.round(
+            1000 * Math.sqrt(cosine)
+        ) / 10;
+
+    return Math.min(99.9, similarity);
+
+}
+
+
+// ========================================
+// 9. 화면 전환
+// ========================================
+
+function show(s) {
+
+    stage = s;
+
+    for (const id of [
+        'setup',
+        'handoff',
+        'game',
+        'result'
+    ]) {
+
+        $(id).hidden = id !== (
+            ['hint', 'guess'].includes(s)
+                ? 'game'
+                : s
+        );
+
+    }
+
+    $('hint').hidden = s !== 'hint';
+    $('guess').hidden = s !== 'guess';
+
+    $('phase').textContent =
+        s === 'guess'
+            ? '04. 정답 도전'
+            : '03. 힌트 제시';
+
+    $('instruction').textContent =
+        s === 'guess'
+            ? '도전자가 문제 단어를 맞히세요.'
+            : '출제자가 힌트 단어를 입력하세요.';
+
+    update();
+
+}
+
+
+// ========================================
+// 10. 유사도 그래프 업데이트
+// ========================================
+
+function update() {
+
+    $('count').textContent =
+        `이번 차수 힌트 ${count}/10 · 전체 ${history.length}개`;
+
+    $('attempts').textContent =
+        `정답 도전 ${attempts}회`;
+
+    $('progress').replaceChildren();
+
+    for (let i = 0; i < 10; i++) {
+
+        const bar = document.createElement('div');
+
+        if (i < count) {
+            bar.className = 'active';
+        }
+
+        $('progress').append(bar);
+
+    }
+
+    const plot = $('plot');
+
+    plot.replaceChildren();
+
+    const sorted = [...history].sort(
+        (a, b) => b.score - a.score
+    );
+
+    for (const h of sorted) {
+
+        const lane = document.createElement('div');
+        lane.className = 'lane';
+
+        const dot = document.createElement('span');
+        dot.className = 'dot';
+        dot.style.left = (100 - h.score) + '%';
+
+        const tag = document.createElement('span');
+
+        tag.className =
+            'tag ' +
+            (h.auto ? 'auto' :
+                h.score >= 95 ? 'high' : '');
+
+        tag.textContent =
+            `${h.word} ${h.score.toFixed(1)}%` +
+            (h.auto ? ' · 자동' : '');
+
+        if (h.score >= 50) {
+
+            tag.style.left =
+                `calc(${100 - h.score}% + 7px)`;
+
+        } else {
+
+            tag.style.right =
+                `calc(${h.score}% + 7px)`;
+
+        }
+
+        lane.append(dot, tag);
+        plot.append(lane);
+
+    }
+
+}
+
+
+// ========================================
+// 11. 문제 단어 선택 및 비공개
+// ========================================
+
+async function selectWord(word) {
+
+    if (busy || !extractor) return;
+
+    lock(true);
+
+    try {
+
+        target = await vec(word);
+
+        secret = word;
+
+        used.add(word);
+
+        $('choices').replaceChildren();
+
+        show('handoff');
+
+    } catch (error) {
+
+        $('status').textContent =
+            '단어 분석 실패. 다시 선택하세요.';
+
+    } finally {
+
+        lock(false);
+
+    }
+
+}
+
+
+// ========================================
+// 12. 새 라운드
+// ========================================
+
+function reset() {
+
+    if (busy) return;
+
+    secret = '';
+    target = null;
+    history = [];
+    count = 0;
+    attempts = 0;
+
+    $('word').value = '';
+    $('answer').value = '';
+    $('resultWord').textContent = '';
+    $('message').textContent = '';
+
+    show('setup');
+    choose();
+
+}
+
+$('reset').onclick = () => {
+
+    if (
+        stage === 'setup' ||
+        stage === 'result' ||
+        confirm('현재 라운드를 종료할까요?')
+    ) {
+        reset();
+    }
+
+};
+
+$('again').onclick = reset;
+$('shuffle').onclick = choose;
+$('start').onclick = () => show('hint');
+
+
+// ========================================
+// 13. 자동 힌트 선정
+// ========================================
+
+async function autoHint() {
+
+    const available = pool.filter(w =>
+        w !== secret &&
+        !history.some(h => h.word === w)
+    );
+
+    const related = [...new Set([
+
+        ...groups
+            .filter(g => g.includes(secret))
+            .flat(),
+
+        ...available.filter(w =>
+            w.includes(secret) ||
+            secret.includes(w)
+        ),
+
+        ...available
+            .map(w => [Math.random(), w])
+            .sort((a, b) => a[0] - b[0])
+            .slice(0, 48)
+            .map(x => x[1])
+
+    ])].filter(w => available.includes(w));
+
+    if (!related.length) return false;
+
+    let best = null;
+
+    for (let i = 0; i < related.length; i++) {
+
+        const word = related[i];
+
+        $('message').textContent =
+            `자동 힌트 분석 중… ${i + 1}/${related.length}`;
+
+        const s = await score(word);
+
+        if (!best || s > best.score) {
+
+            best = {
+                word,
+                score: s,
+                auto: true
+            };
+
+        }
+
+    }
+
+    history.push(best);
+
+    return true;
+
+}
+
+
+// ========================================
+// 14. 힌트 제출
+// ========================================
+
+$('hint').onsubmit = async e => {
+
+    e.preventDefault();
+
+    if (busy || stage !== 'hint') return;
+
+    const word = norm($('word').value);
+
+    if (!word) return;
+
+    if (!/^[가-힣]{1,15}$/.test(word)) {
+
+        $('message').textContent =
+            '한글 단어를 입력하세요.';
+
+        return;
+
+    }
+
+    if (
+        word === secret ||
+        history.some(h => h.word === word)
+    ) {
+
+        $('message').textContent =
+            '사용할 수 없는 단어입니다. 다른 단어를 입력하세요.';
+
+        return;
+
+    }
+
+    lock(true);
+
+    try {
+
+        if (count < 10) {
+
+            $('message').textContent =
+                '유사도 분석 중…';
+
+            const s = await score(word);
+
+            history.push({
+                word,
+                score: s
+            });
+
+            count++;
+
+            $('word').value = '';
+
+            $('message').textContent =
+                `${word} · ${s.toFixed(1)}%`;
+
+            update();
+
+            // 95% 이상이면 정답 도전
+
+            if (s >= 95) {
+
+                show('guess');
+
+                $('message').textContent =
+                    '95% 도달! 정답에 도전하세요.';
+
+                return;
+
+            }
+
+        }
+
+        // 힌트 10개 도달 시 자동 힌트
+
+        if (count >= 10) {
+
+            $('message').textContent =
+                '자동 힌트 분석 중…';
+
+            const ok = await autoHint();
+
+            show('guess');
+
+            $('message').textContent = ok
+                ? '자동 힌트 공개! 정답에 도전하세요.'
+                : '정답에 도전하세요.';
+
+        }
+
+    } catch (error) {
+
+        $('message').textContent =
+            '분석 실패. 다시 제출해 주세요.';
+
+        if (count >= 10) {
+            $('word').value = '재시도';
+        }
+
+    } finally {
+
+        lock(false);
+
+    }
+
+};
+
+
+// ========================================
+// 15. 정답 제출
+// ========================================
+
+$('guess').onsubmit = e => {
+
+    e.preventDefault();
+
+    if (busy || stage !== 'guess') return;
+
+    const word = norm($('answer').value);
+
+    if (!word) return;
+
+    attempts++;
+
+    $('answer').value = '';
+
+    if (word === secret) {
+
+        $('resultWord').textContent = secret;
+
+        $('summary').textContent =
+            `전체 힌트 ${history.length}개 · 정답 도전 ${attempts}회`;
+
+        show('result');
+
+    } else {
+
+        count = 0;
+
+        show('hint');
+
+        $('message').textContent =
+            '오답! 기존 힌트를 유지하고 다시 힌트를 제시하세요.';
+
+    }
+
+};
+
+
+// ========================================
+// 16. AI 모델 초기화
+// ========================================
+
+choose();
+
+const dictionaryReady = loadWords();
+
+try {
+
+    $('status').textContent =
+        'AI 모델 다운로드 및 초기화 중… 잠시 기다려 주세요.';
+
+    const { pipeline, env } = await import(
+        'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2'
+    );
+
+    env.allowLocalModels = false;
+
+    env.backends.onnx.wasm.numThreads = 1;
+
+    extractor = await pipeline(
+
+        'feature-extraction',
+
+        'Xenova/paraphrase-multilingual-MiniLM-L12-v2',
+
+        {
+            device: 'wasm',
+            dtype: 'q8'
+        }
+
+    );
+
+    await dictionaryReady;
+
+    $('status').textContent =
+        '● AI 준비 완료 · ' + source;
+
+    choose();
+
+} catch (error) {
+
+    $('status').textContent =
+        'AI 로딩 실패. 인터넷 연결을 확인하고 Chrome에서 새로고침하세요.';
+
+    console.error(error);
+
+}
+
+</script>
+</body>
+</html>
